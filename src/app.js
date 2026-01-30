@@ -1,7 +1,3 @@
-/**
- * Express server exposing the allocation APIs.
- * In-memory backend suitable for assignment / local runs.
- */
 const express = require('express');
 const bodyParser = require('body-parser');
 const { doctors, slots, tokens, waitlist, makeId } = require('./models');
@@ -12,7 +8,7 @@ app.use(bodyParser.json());
 
 function nowIso(){ return new Date().toISOString(); }
 
-// Create doctor
+// --- Routes ---
 app.post('/doctors', (req, res) => {
   const { name } = req.body;
   if (!name) return res.status(400).json({ error: 'name required' });
@@ -22,7 +18,6 @@ app.post('/doctors', (req, res) => {
   res.json(d);
 });
 
-// Create slot for doctor
 app.post('/doctors/:doctorId/slots', (req, res) => {
   const { doctorId } = req.params;
   const { start, end, capacity, reservedEmergency = 0 } = req.body;
@@ -34,14 +29,12 @@ app.post('/doctors/:doctorId/slots', (req, res) => {
   res.json(s);
 });
 
-// List slots for doctor
 app.get('/doctors/:doctorId/slots', (req, res) => {
   const { doctorId } = req.params;
   const list = Array.from(slots.values()).filter(s => s.doctorId === doctorId);
   res.json(list);
 });
 
-// Request token
 app.post('/tokens', async (req, res) => {
   try {
     const { doctorId, slotId, patientId, source } = req.body;
@@ -70,7 +63,6 @@ app.post('/tokens', async (req, res) => {
   }
 });
 
-// Emergency insert
 app.post('/emergency', async (req, res) => {
   try {
     const { doctorId, slotId, patientId } = req.body;
@@ -84,7 +76,6 @@ app.post('/emergency', async (req, res) => {
   }
 });
 
-// Cancel token
 app.post('/tokens/:tokenId/cancel', async (req, res) => {
   try {
     const { tokenId } = req.params;
@@ -94,7 +85,6 @@ app.post('/tokens/:tokenId/cancel', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// No-show
 app.post('/tokens/:tokenId/no_show', async (req, res) => {
   try {
     const { tokenId } = req.params;
@@ -104,7 +94,6 @@ app.post('/tokens/:tokenId/no_show', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Get tokens for a slot
 app.get('/slots/:slotId/tokens', (req, res) => {
   const { slotId } = req.params;
   if (!slots.has(slotId)) return res.status(404).json({ error: 'slot not found' });
@@ -113,13 +102,17 @@ app.get('/slots/:slotId/tokens', (req, res) => {
   res.json({ slot, assignedTokens: assigned });
 });
 
-// Get waitlist
 app.get('/waitlist', (req, res) => {
   res.json({ waitlist });
 });
 
-// Simple health
 app.get('/health', (req, res) => res.json({ ok: true }));
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Server listening on ${PORT}`));
+// For local runs
+if (require.main === module) {
+  const PORT = process.env.PORT || 3000;
+  app.listen(PORT, () => console.log(`Server listening on ${PORT}`));
+}
+
+// Export for Vercel
+module.exports = app;
